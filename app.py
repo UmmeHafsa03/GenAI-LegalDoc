@@ -8,6 +8,7 @@ from backend.utils.file_handler import FileHandler
 from backend.modules.summarizer import DocumentSummarizer
 from backend.modules.clause_extractor import ClauseExtractor
 from backend.modules.qna_engine import QnAEngine
+from backend.modules.document_comparator import DocumentComparator
 from backend.database import db_manager
 
 # Page configuration
@@ -58,9 +59,10 @@ def init_modules():
     summarizer = DocumentSummarizer()
     clause_extractor = ClauseExtractor()
     qna_engine = QnAEngine()
-    return file_handler, summarizer, clause_extractor, qna_engine
+    document_comparator = DocumentComparator()
+    return file_handler, summarizer, clause_extractor, qna_engine, document_comparator
 
-file_handler, summarizer, clause_extractor, qna_engine = init_modules()
+file_handler, summarizer, clause_extractor, qna_engine, document_comparator = init_modules()
 
 # Header
 st.title("⚖️ LegalDoc AI")
@@ -72,7 +74,7 @@ with st.sidebar:
     st.header("Navigation")
     page = st.radio(
         "Select Feature:",
-        ["📄 Upload Documents", "📝 Summarization", "🔍 Key Clauses", "💬 Q&A", "📊 Session History"],
+        ["📄 Upload Documents", "📝 Summarization", "🔍 Key Clauses", "💬 Q&A", "🔀 Compare Documents", "📊 Session History"],
         index=0
     )
     
@@ -382,6 +384,270 @@ elif page == "💬 Q&A":
                 if st.button(f"❓ {suggestion}", key=f"suggestion_{suggestion[:20]}"):
                     st.session_state.suggested_question = suggestion
                     st.rerun()
+
+elif page == "🔀 Compare Documents":
+    st.header("🔀 Document Comparison")
+    st.markdown("**Compare two legal documents side-by-side and analyze differences**")
+    
+    # Initialize session state for comparison
+    if 'comparison_results' not in st.session_state:
+        st.session_state.comparison_results = None
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.subheader("📄 Document 1")
+        
+        # Option to use current document or upload new one
+        doc1_source = st.radio(
+            "Document 1 Source:",
+            ["Current Document", "Upload New", "Select from History"],
+            key="doc1_source"
+        )
+        
+        doc1_text = ""
+        doc1_name = ""
+        
+        if doc1_source == "Current Document":
+            if st.session_state.document_text:
+                doc1_text = st.session_state.document_text
+                doc1_name = st.session_state.document_name
+                st.success(f"✅ Using: {doc1_name}")
+            else:
+                st.warning("⚠️ No current document. Please upload one first.")
+        
+        elif doc1_source == "Upload New":
+            doc1_file = st.file_uploader(
+                "Upload Document 1",
+                type=['pdf', 'docx'],
+                key="doc1_uploader"
+            )
+            
+            if doc1_file:
+                try:
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=f".{doc1_file.name.split('.')[-1]}") as tmp_file:
+                        tmp_file.write(doc1_file.getvalue())
+                        tmp_path = tmp_file.name
+                    
+                    doc1_text = file_handler.extract_text(tmp_path)
+                    doc1_name = doc1_file.name
+                    os.unlink(tmp_path)
+                    
+                    st.success(f"✅ Loaded: {doc1_name}")
+                    st.info(f"📊 {len(doc1_text.split())} words")
+                    
+                except Exception as e:
+                    st.error(f"❌ Error processing document: {str(e)}")
+        
+        elif doc1_source == "Select from History":
+            user_docs = db_manager.get_user_documents(user.id)
+            if user_docs:
+                doc1_selection = st.selectbox(
+                    "Select Document 1:",
+                    range(len(user_docs)),
+                    format_func=lambda x: f"{user_docs[x].filename} ({user_docs[x].upload_time.strftime('%Y-%m-%d')})",
+                    key="doc1_history"
+                )
+                
+                if st.button("Load Document 1", key="load_doc1"):
+                    selected_doc = user_docs[doc1_selection]
+                    doc1_text = selected_doc.original_text
+                    doc1_name = selected_doc.filename
+                    st.success(f"✅ Loaded: {doc1_name}")
+            else:
+                st.warning("📭 No documents in history")
+    
+    with col2:
+        st.subheader("📄 Document 2")
+        
+        doc2_source = st.radio(
+            "Document 2 Source:",
+            ["Upload New", "Select from History"],
+            key="doc2_source"
+        )
+        
+        doc2_text = ""
+        doc2_name = ""
+        
+        if doc2_source == "Upload New":
+            doc2_file = st.file_uploader(
+                "Upload Document 2",
+                type=['pdf', 'docx'],
+                key="doc2_uploader"
+            )
+            
+            if doc2_file:
+                try:
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=f".{doc2_file.name.split('.')[-1]}") as tmp_file:
+                        tmp_file.write(doc2_file.getvalue())
+                        tmp_path = tmp_file.name
+                    
+                    doc2_text = file_handler.extract_text(tmp_path)
+                    doc2_name = doc2_file.name
+                    os.unlink(tmp_path)
+                    
+                    st.success(f"✅ Loaded: {doc2_name}")
+                    st.info(f"📊 {len(doc2_text.split())} words")
+                    
+                except Exception as e:
+                    st.error(f"❌ Error processing document: {str(e)}")
+        
+        elif doc2_source == "Select from History":
+            user_docs = db_manager.get_user_documents(user.id)
+            if user_docs:
+                doc2_selection = st.selectbox(
+                    "Select Document 2:",
+                    range(len(user_docs)),
+                    format_func=lambda x: f"{user_docs[x].filename} ({user_docs[x].upload_time.strftime('%Y-%m-%d')})",
+                    key="doc2_history"
+                )
+                
+                if st.button("Load Document 2", key="load_doc2"):
+                    selected_doc = user_docs[doc2_selection]
+                    doc2_text = selected_doc.original_text
+                    doc2_name = selected_doc.filename
+                    st.success(f"✅ Loaded: {doc2_name}")
+            else:
+                st.warning("📭 No documents in history")
+    
+    st.divider()
+    
+    # Comparison button and results
+    if doc1_text and doc2_text and doc1_name and doc2_name:
+        col_compare1, col_compare2, col_compare3 = st.columns([1, 2, 1])
+        
+        with col_compare2:
+            if st.button("🔀 Compare Documents", type="primary", use_container_width=True):
+                with st.spinner("Analyzing documents and generating comparison..."):
+                    try:
+                        comparison_results = document_comparator.compare_documents(
+                            doc1_text, doc2_text, doc1_name, doc2_name
+                        )
+                        st.session_state.comparison_results = comparison_results
+                        
+                        # Save comparison to database if we have document IDs
+                        if (hasattr(st.session_state, 'current_document_id') and 
+                            st.session_state.current_document_id):
+                            # Find document 2 ID if it's from history
+                            doc2_id = None
+                            if doc2_source == "Select from History":
+                                doc2_id = user_docs[doc2_selection].id
+                            
+                            if doc2_id:
+                                db_manager.save_document_comparison(
+                                    st.session_state.current_document_id,
+                                    doc2_id,
+                                    comparison_results
+                                )
+                        
+                    except Exception as e:
+                        st.error(f"❌ Error comparing documents: {str(e)}")
+    
+    # Display comparison results
+    if st.session_state.comparison_results:
+        results = st.session_state.comparison_results
+        
+        st.header("📊 Comparison Results")
+        
+        # Summary metrics
+        col_metric1, col_metric2, col_metric3 = st.columns(3)
+        
+        with col_metric1:
+            similarity = results['similarity_metrics'].get('overall_similarity', 0)
+            st.metric(
+                "Overall Similarity",
+                f"{similarity}%",
+                help="How similar the documents are overall"
+            )
+        
+        with col_metric2:
+            word_sim = results['similarity_metrics'].get('word_similarity', 0)
+            st.metric(
+                "Word Overlap",
+                f"{word_sim}%",
+                help="Percentage of words that appear in both documents"
+            )
+        
+        with col_metric3:
+            length_sim = results['similarity_metrics'].get('length_similarity', 0)
+            st.metric(
+                "Length Similarity",
+                f"{length_sim}%",
+                help="How similar the document lengths are"
+            )
+        
+        st.divider()
+        
+        # Tabs for different views
+        tab1, tab2, tab3, tab4 = st.tabs(["📋 Summary", "🔍 Key Differences", "🤖 AI Analysis", "📄 Download Report"])
+        
+        with tab1:
+            st.subheader("📋 Comparison Summary")
+            st.markdown(results['comparison_summary'])
+            
+            # Quick stats
+            st.subheader("📈 Document Statistics")
+            col_stat1, col_stat2 = st.columns(2)
+            
+            with col_stat1:
+                st.markdown(f"**{results['document1_name']}**")
+                st.write(f"• Word Count: {results['similarity_metrics'].get('word_count_doc1', 'N/A'):,}")
+                st.write(f"• Unique Words: {results['similarity_metrics'].get('unique_words_doc1', 'N/A'):,}")
+            
+            with col_stat2:
+                st.markdown(f"**{results['document2_name']}**")
+                st.write(f"• Word Count: {results['similarity_metrics'].get('word_count_doc2', 'N/A'):,}")
+                st.write(f"• Unique Words: {results['similarity_metrics'].get('unique_words_doc2', 'N/A'):,}")
+        
+        with tab2:
+            st.subheader("🔍 Key Differences")
+            
+            if results['key_differences']:
+                for i, diff in enumerate(results['key_differences'], 1):
+                    with st.expander(f"**{i}. {diff.get('title', 'Difference')}** - {diff.get('impact', 'Medium')} Impact"):
+                        col_diff1, col_diff2 = st.columns(2)
+                        
+                        with col_diff1:
+                            st.markdown(f"**📄 {results['document1_name']}**")
+                            st.write(diff.get('document1', 'N/A'))
+                        
+                        with col_diff2:
+                            st.markdown(f"**📄 {results['document2_name']}**")
+                            st.write(diff.get('document2', 'N/A'))
+                        
+                        st.markdown(f"**Category:** {diff.get('category', 'N/A')}")
+                        st.markdown(f"**Impact Level:** {diff.get('impact', 'N/A')}")
+                        st.markdown(f"**Explanation:** {diff.get('explanation', 'N/A')}")
+            else:
+                st.info("🎯 No significant differences identified between the documents.")
+        
+        with tab3:
+            st.subheader("🤖 AI Analysis")
+            st.markdown(results['ai_analysis'])
+        
+        with tab4:
+            st.subheader("📄 Download Comparison Report")
+            
+            # Generate comprehensive report
+            if st.button("📄 Generate Report", type="secondary"):
+                with st.spinner("Generating comprehensive report..."):
+                    try:
+                        report = document_comparator.generate_comparison_report(results)
+                        
+                        st.download_button(
+                            label="📥 Download Report",
+                            data=report,
+                            file_name=f"comparison_{results['document1_name']}_vs_{results['document2_name']}.md",
+                            mime="text/markdown"
+                        )
+                        
+                        st.success("✅ Report generated! Click download to save.")
+                        
+                    except Exception as e:
+                        st.error(f"❌ Error generating report: {str(e)}")
+    
+    elif not (doc1_text and doc2_text):
+        st.info("👆 Load two documents to start comparison")
 
 elif page == "📊 Session History":
     st.header("📊 Session History")

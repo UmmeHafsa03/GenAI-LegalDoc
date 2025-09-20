@@ -257,6 +257,32 @@ class DatabaseManager:
             return comparison.id
         finally:
             session.close()
+    
+    def get_document_comparisons(self, user_id: int) -> List[Dict]:
+        """Get all document comparisons for a user (where both documents belong to the user)."""
+        session = self.get_session()
+        try:
+            # Get all comparisons and filter to ensure both documents belong to the user
+            all_comparisons = session.query(DocumentComparison).all()
+            
+            results = []
+            for comp in all_comparisons:
+                doc1 = session.query(Document).filter(Document.id == comp.document1_id).first()
+                doc2 = session.query(Document).filter(Document.id == comp.document2_id).first()
+                
+                # Only include if both documents belong to the user
+                if doc1 and doc2 and doc1.user_id == user_id and doc2.user_id == user_id:
+                    results.append({
+                        'id': comp.id,
+                        'document1_name': doc1.filename,
+                        'document2_name': doc2.filename,
+                        'created_at': comp.created_at,
+                        'comparison_results': comp.comparison_results
+                    })
+            
+            return results
+        finally:
+            session.close()
 
 # Global database manager instance
 db_manager = DatabaseManager()
