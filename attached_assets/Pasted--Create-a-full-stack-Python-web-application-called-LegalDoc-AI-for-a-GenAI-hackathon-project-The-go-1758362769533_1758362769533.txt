@@ -1,0 +1,72 @@
+"Create a full-stack Python web application called LegalDoc AI for a GenAI hackathon project. The goal is to demystify legal documents using AI. The project should include both frontend (Streamlit) and backend (Python + Google AI + NLP) with a modular, deploy-ready structure.
+
+Frontend (Streamlit):
+
+Clean, professional UI with sidebar navigation: Upload Docs, Summarization, Clauses, Q&A.
+
+Upload PDF/DOCX legal documents.
+
+Display extracted text, AI-generated summary, and key clauses in separate panels.
+
+Chat-style Q&A interface to ask natural language questions about the uploaded document.
+
+Optional: Save user session history and download AI-generated summaries or extracted clauses.
+
+Use Python libraries only: Streamlit, pandas, PyPDF2, python-docx, transformers, etc.
+
+Deploy-ready: works locally with streamlit run app.py and can deploy on Streamlit Cloud.
+
+Backend (Python + Google AI + NLP + ML):
+
+Modular Python design with separate modules:
+
+summarizer.py – AI text summarization
+
+clause_extractor.py – extract key clauses
+
+qna_engine.py – question-answering
+
+Integrate Google Generative AI using APIs.
+
+Use Google API libraries for authentication and API calls: google-generativeai, google-auth, google-auth-oauthlib, google-api-python-client.
+
+NLP & ML libraries: transformers, torch, sentencepiece, spacy, nltk, numpy, pandas, scikit-learn.
+
+Document processing: pypdf2, python-docx.
+
+Backend server-ready for API calls using flask, fastapi, uvicorn.
+
+Project requirements:
+
+Maintain modular folder structure.
+
+Frontend communicates with backend via API endpoints (Flask/FastAPI).
+
+Include a requirements.txt with all dependencies.
+
+Keep design professional, hackathon-demo ready, with focus on usability.
+
+Suggested folder structure:
+
+legal_doc_ai/
+│
+├── app.py                  # Streamlit frontend
+├── requirements.txt
+├── backend/
+│   ├── main.py             # API server (Flask/FastAPI)
+│   ├── modules/
+│   │   ├── summarizer.py
+│   │   ├── clause_extractor.py
+│   │   └── qna_engine.py
+│   └── utils/
+│       └── file_handler.py
+├── data/                   # Optional folder for uploaded files
+
+
+Instructions for Replit:
+
+Generate all files with starter code placeholders.
+
+Ensure the app can run locally after pip install -r requirements.txt and streamlit run app.py.
+
+Include placeholder AI logic in modules that can be replaced with actual Google AI or HuggingFace models later."*
