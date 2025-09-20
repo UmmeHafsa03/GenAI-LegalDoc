@@ -205,11 +205,14 @@ class DatabaseManager:
         finally:
             session.close()
     
-    def get_user_documents(self, user_id: int) -> List[Document]:
-        """Get all documents for a user."""
+    def get_user_documents(self, user_id: int, limit: int = None) -> List[Document]:
+        """Get all documents for a user, ordered by upload time descending."""
         session = self.get_session()
         try:
-            return session.query(Document).filter(Document.user_id == user_id).all()
+            query = session.query(Document).filter(Document.user_id == user_id).order_by(Document.upload_time.desc())
+            if limit:
+                query = query.limit(limit)
+            return query.all()
         finally:
             session.close()
     

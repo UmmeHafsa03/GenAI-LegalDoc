@@ -22,12 +22,20 @@ st.set_page_config(
 if 'user_session_id' not in st.session_state:
     st.session_state.user_session_id = str(uuid.uuid4())
 
-# Get or create user in database
+# Initialize database and get user
 @st.cache_resource
-def get_user():
+def init_database_and_user():
+    # Ensure tables exist
+    try:
+        db_manager.create_tables()
+    except Exception as e:
+        st.error(f"Database initialization error: {e}")
+        st.stop()
+    
+    # Get or create user
     return db_manager.get_or_create_user(st.session_state.user_session_id)
 
-user = get_user()
+user = init_database_and_user()
 
 # Initialize document-related session state
 if 'current_document_id' not in st.session_state:
@@ -88,11 +96,11 @@ with st.sidebar:
     
     # Quick access to session history
     st.subheader("📊 Quick History")
-    user_docs = db_manager.get_user_documents(user.id)
+    user_docs = db_manager.get_user_documents(user.id, limit=3)  # Show last 3 documents
     if user_docs:
-        st.write(f"📁 {len(user_docs)} documents analyzed")
+        st.write(f"📁 {len(db_manager.get_user_documents(user.id))} documents analyzed")
         # Show last 3 documents
-        for doc in user_docs[-3:]:
+        for doc in user_docs:
             if st.button(f"📄 {doc.filename[:20]}...", key=f"load_{doc.id}"):
                 st.session_state.current_document_id = doc.id
                 st.session_state.document_text = doc.original_text
@@ -302,6 +310,13 @@ elif page == "💬 Q&A":
         st.warning("⚠️ Please upload a document first")
     else:
         st.markdown(f"**Document:** {st.session_state.document_name}")
+        
+        # Auto-load chat history if we have a current document but no chat history in session
+        if (st.session_state.current_document_id and 
+            not st.session_state.chat_history):
+            chat_history_from_db = db_manager.get_chat_history(user.id, st.session_state.current_document_id)
+            if chat_history_from_db:
+                st.session_state.chat_history = chat_history_from_db
         
         # Chat interface
         st.subheader("🤖 Ask questions about your document")
